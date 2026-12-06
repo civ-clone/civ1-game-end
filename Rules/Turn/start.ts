@@ -25,9 +25,9 @@ export const getRules = (
   year: Year = yearInstance,
   engine: Engine = engineInstance
 ): Start[] => [
-  // The leader is warned once, on the first turn within 20 years of the end. v474.05 repeats it every turn; once is
-  //  enough. It's the turn the year crosses the line, so a game loaded on a later turn doesn't warn again (one saved
-  //  between turns and loaded on the crossing turn itself can).
+  // The leader is warned once, on the first turn within 20 years of the end, as v474.05 (civd `TURN.C` ~239, when the
+  //  year equals the warning year). It's the turn the year crosses the line, so a game loaded on a later turn doesn't
+  //  warn again (one saved between turns and loaded on the crossing turn itself can).
   new Start(
     'civ1-game-end:turn/start/retirement-warning',
     new Criterion((): boolean => gameResultRegistry.get() === null),
