@@ -373,7 +373,7 @@ describe('civil war: the rebel cities (civil_war ~78)', (): void => {
 });
 
 describe('civil war: the split (civil_war)', (): void => {
-  const war = async ({ civilizationsLeft = true } = {}) => {
+  const war = async ({ civilizationsLeft = true, researching = true } = {}) => {
     const set = await setUp(),
       { city, game, gold, join, unit } = set,
       loser = join('Reds'),
@@ -399,7 +399,11 @@ describe('civil war: the split (civil_war)', (): void => {
     new Palace(capital, game.rules);
     gold(loser).add(301);
     game.playerResearch.getByPlayer(loser).addAdvance(Pottery);
-    game.playerResearch.getByPlayer(loser).research(Writing);
+
+    if (researching) {
+      game.playerResearch.getByPlayer(loser).research(Writing);
+    }
+
     game.playerResearch.getByPlayer(loser).add(new Research(7));
     game.playerGovernments.getByPlayer(loser).set(new Kings());
 
@@ -492,6 +496,17 @@ describe('civil war: the split (civil_war)', (): void => {
     // A computer player's, as any player added in play is: the client is the game's to give it.
     expect(game.clients.getBy('player', rebels)).to.have.length(0);
     expect(built).to.deep.equal([]);
+  });
+
+  it('gives the rebels the research so far when the loser is researching nothing', async (): Promise<void> => {
+    const { captor, game, loser, person } = await war({ researching: false }),
+      [rebels] = game.players
+        .entries()
+        .filter((player) => ![loser, captor, person].includes(player)),
+      research = game.playerResearch.getByPlayer(rebels);
+
+    expect(research.researching()).to.equal(null);
+    expect(research.progress().value()).to.equal(7);
   });
 
   it('leaves the rebels in contact with the loser and no one else, with no treaty', async (): Promise<void> => {

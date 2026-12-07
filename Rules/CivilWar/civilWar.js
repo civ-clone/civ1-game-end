@@ -97,19 +97,19 @@ const getRules = (game) => {
                 .set(new current.constructor());
         })),
         // `civ_research_tally[new_civ] = civ_research_tally[old];`: the research so far, toward what the loser is
-        //  researching (base-civil-war gives the advances).
+        //  researching, if anything (base-civil-war gives the advances).
         new Seceded_1.default(RuleIds_1.SECEDED_RESEARCH_RULE, new Effect_1.default((rebels, loser) => {
             const from = game.playerResearch.getByPlayer(loser), to = game.playerResearch.getByPlayer(rebels), researching = from.researching();
-            if (researching === null) {
-                return;
+            if (researching !== null) {
+                try {
+                    to.research(researching);
+                }
+                catch (e) {
+                    // Not one the rebels can research: they choose their own.
+                }
             }
-            try {
-                to.research(researching);
-                to.add(new Research_1.default(from.progress().value()));
-            }
-            catch (e) {
-                // Not one the rebels can research: they choose their own.
-            }
+            // Kept with nothing being researched too: an advance just gained leaves what was over, and no target.
+            to.add(new Research_1.default(from.progress().value()));
         })),
         // `transfer_city`'s `map_refresh(n, x, y)`: the rebels see their cities and the squares those work, which a city
         //  must know to work them. Nothing else of what the loser has explored.

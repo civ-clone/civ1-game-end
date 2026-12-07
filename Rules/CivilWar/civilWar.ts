@@ -171,7 +171,7 @@ export const getRules = (game: Game): Rule<any, any>[] => {
     ),
 
     // `civ_research_tally[new_civ] = civ_research_tally[old];`: the research so far, toward what the loser is
-    //  researching (base-civil-war gives the advances).
+    //  researching, if anything (base-civil-war gives the advances).
     new Seceded(
       SECEDED_RESEARCH_RULE,
       new Effect((rebels: Player, loser: Player): void => {
@@ -179,16 +179,16 @@ export const getRules = (game: Game): Rule<any, any>[] => {
           to = game.playerResearch.getByPlayer(rebels),
           researching = from.researching();
 
-        if (researching === null) {
-          return;
+        if (researching !== null) {
+          try {
+            to.research(researching);
+          } catch (e) {
+            // Not one the rebels can research: they choose their own.
+          }
         }
 
-        try {
-          to.research(researching);
-          to.add(new Research(from.progress().value()));
-        } catch (e) {
-          // Not one the rebels can research: they choose their own.
-        }
+        // Kept with nothing being researched too: an advance just gained leaves what was over, and no target.
+        to.add(new Research(from.progress().value()));
       })
     ),
 
