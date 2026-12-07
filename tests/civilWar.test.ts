@@ -14,6 +14,7 @@ import {
 import { AIClient } from '@civ-clone/core-ai-client/AIClient';
 import Added from '@civ-clone/core-player/Rules/Added';
 import Advance from '@civ-clone/core-science/Advance';
+import Barbarian from '@civ-clone/base-civilization-barbarian/Barbarian';
 import Captured from '@civ-clone/core-city/Rules/Captured';
 import City from '@civ-clone/core-city/City';
 import CityGrowth from '@civ-clone/core-city-growth/CityGrowth';
@@ -291,6 +292,22 @@ describe('civil war: when an empire splits (capunit ~40)', (): void => {
     expect(breaksOut(capital, captor, loser)).to.equal(false);
   });
 
+  it('measures against the weakest of several people, and never splits the barbarians', async (): Promise<void> => {
+    const { breaksOut, capital, captor, gold, join, loser, person } =
+        await fiveCities(),
+      stronger = join('Greens', true);
+
+    // 88 for the loser: one person far ahead, the other behind.
+    gold(stronger).add(32 * 500);
+    gold(person).add(32 * 10);
+    expect(breaksOut(capital, captor, loser)).to.equal(true);
+
+    Object.assign(loser, {
+      civilization: () => Object.create(Barbarian.prototype),
+    });
+    expect(breaksOut(capital, captor, loser)).to.equal(false);
+  });
+
   it("rates the capital as the loser's still, as v474.05's ratings are the turn's", async (): Promise<void> => {
     const { capital, captor, game, gold, loser, others, person } =
       await fiveCities({
@@ -359,6 +376,101 @@ describe('civil war: the rebel cities (civil_war ~78)', (): void => {
     city(loser, 1, 0, 1);
 
     expect(rebelCitiesOf(game, loser, capital)).to.deep.equal([]);
+  });
+
+  // Continents: columns 0-3 (the capital's), 5-6, 8.
+  const islands = Array.from({ length: 10 }, () => '....~..~.~');
+
+  it('takes the continents only when the rebels then hold more than half of the loyal side', async (): Promise<void> => {
+    const { city, game, join } = await setUp(islands),
+      loser = join('Reds'),
+      capital = city(loser, 0, 0, 2),
+      farHome = city(loser, 3, 5, 2);
+
+    city(loser, 5, 0, 2);
+
+    // Loyal 4, rebels 2: exactly half, so not the continents. The farthest instead: the city on the capital's own.
+    expect(names(rebelCitiesOf(game, loser, capital))).to.deep.equal(
+      names([farHome])
+    );
+  });
+
+  it('takes the continents when the rebels then hold as much as the loyal side', async (): Promise<void> => {
+    const { city, game, join } = await setUp(islands),
+      loser = join('Reds'),
+      capital = city(loser, 0, 0, 2);
+
+    city(loser, 3, 5, 2);
+
+    const east = city(loser, 5, 0, 4);
+
+    // Loyal 4, rebels 4. The farthest cities would have been the capital's neighbour as well.
+    expect(names(rebelCitiesOf(game, loser, capital))).to.deep.equal(
+      names([east])
+    );
+  });
+
+  it('gives a continent to the rebels while they hold no more than the loyal side', async (): Promise<void> => {
+    const { city, game, join } = await setUp(islands),
+      loser = join('Reds'),
+      capital = city(loser, 0, 0, 2),
+      east = city(loser, 5, 0, 2),
+      far = city(loser, 8, 5, 1);
+
+    // Level at 2 each after the first, so the next is the rebels' too: 3 against 2, more than the loyal side, so not
+    //  the continents. The farthest, until a third: 1, then 3, which is every other city, so the nearer stays.
+    expect(names(rebelCitiesOf(game, loser, capital))).to.deep.equal(
+      names([far])
+    );
+    expect(east.player()).to.equal(loser);
+  });
+
+  it('stops at a third of the citizens exactly', async (): Promise<void> => {
+    const { city, game, join } = await setUp(),
+      loser = join('Reds'),
+      capital = city(loser, 0, 0, 2),
+      far = city(loser, 6, 6, 2);
+
+    city(loser, 4, 0, 1);
+    city(loser, 2, 0, 1);
+
+    // 6 citizens, and the farthest city has 2.
+
+    expect(names(rebelCitiesOf(game, loser, capital))).to.deep.equal(
+      names([far])
+    );
+  });
+
+  it('leaves the loyal side a city, the nearest the capital, where v474.05 could take them all', async (): Promise<void> => {
+    const { city, game, join } = await setUp(),
+      loser = join('Reds'),
+      capital = city(loser, 0, 0, 9),
+      near = city(loser, 2, 0, 1),
+      far = city(loser, 6, 6, 1);
+
+    // 11 citizens: both others are needed, and still short of a third.
+    expect(names(rebelCitiesOf(game, loser, capital))).to.deep.equal(
+      names([far])
+    );
+    expect(near.player()).to.equal(loser);
+
+    // With one other city there is nothing for the rebels.
+    far.destroy();
+    expect(rebelCitiesOf(game, loser, capital)).to.deep.equal([]);
+  });
+
+  it('leaves the loyal side a city when the capital stood alone on its continent', async (): Promise<void> => {
+    const { city, game, join } = await setUp(islands),
+      loser = join('Reds'),
+      capital = city(loser, 0, 0, 4),
+      nearer = city(loser, 5, 0, 2),
+      farther = city(loser, 6, 4, 2);
+
+    // Loyal 4, rebels 4: the whole of the other continent, but for the nearer city.
+    expect(names(rebelCitiesOf(game, loser, capital))).to.deep.equal(
+      names([farther])
+    );
+    expect(nearer.player()).to.equal(loser);
   });
 
   it('finds the most central city, the first of two as central', async (): Promise<void> => {
@@ -560,6 +672,28 @@ describe('civil war: the split (civil_war)', (): void => {
     expect(log).to.deep.equal([]);
     expect(game.cities.getByPlayer(loser)).to.have.length(4);
     expect(built).to.deep.equal([[near.name(), Palace]]);
+  });
+
+  it("leaves a person's builds alone when a rule set splits their empire and no civilization is left", async (): Promise<void> => {
+    const { city, game, join } = await setUp(),
+      loser = join('Reds', true),
+      captor = join('Oranges'),
+      capital = city(loser, 0, 0, 4),
+      built: unknown[] = [];
+
+    [2, 4, 6, 8].forEach((x) => city(loser, x, 4, 2));
+    new Palace(capital, game.rules);
+    game.civilizations.unregister(...game.civilizations.entries());
+    Object.assign(game.cityBuilds, {
+      getByCity: () => ({ build: (Type: unknown) => built.push(Type) }),
+    });
+    // As a rule set that has anyone's empire split does (civ1-enhanced's).
+    CIVIL_WAR_WHOSE_RULES.forEach((id) => game.rules.getById(id)!.disable());
+
+    capital.capture(captor);
+
+    expect(game.cities.getByPlayer(loser)).to.have.length(4);
+    expect(built).to.deep.equal([]);
   });
 
   it('leaves a lost capital that starts no civil war alone', async (): Promise<void> => {

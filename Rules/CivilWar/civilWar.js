@@ -45,10 +45,16 @@ exports.civilWarPriority = 900;
  *  with everyone else they are strangers.
  *
  * With no civilization left for the rebels to be, the loser's most central city starts building a Palace instead
- *  (`production = -1`). That is only when the empire would have split: any other lost capital is left to its player.
+ *  (`production = -1`). That is only when the empire would have split, and only for a computer player: any other lost
+ *  capital is left to its player.
  */
 const getRules = (game) => {
     const rebuild = (loser) => {
+        // Only a computer player's, as in v474.05, where no one else's empire splits: a person chooses their own builds,
+        //  whatever rule set has their empire split.
+        if ((0, isHuman_1.default)(loser, game.clients)) {
+            return;
+        }
         const central = (0, civilWar_1.centralCity)(game.cities.getByPlayer(loser));
         if (central === null) {
             return;

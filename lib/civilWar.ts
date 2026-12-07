@@ -154,6 +154,8 @@ export const centralCity = (cities: City[]): City | null => {
  *  - otherwise they take the cities farthest from the capital, one at a time, until they hold a third of the
  *    citizens. `ratio_score` is never set, so `9 * m / 3`: OpenCivOne's `Secession.cs` reads the same, `i * 3`.
  *    v474.05 would go on for ever with no city left more than 1 away; here it stops.
+ *
+ * Either way the loyal side keeps at least one city, where v474.05's could lose them all.
  */
 export const rebelCitiesOf = (
   game: Game,
@@ -202,10 +204,33 @@ export const rebelCitiesOf = (
     rebelLandMasses.add(landMass);
   });
 
+  // The loyal side always keeps a city: the one nearest the capital, the earliest of two as near, when the rebels
+  //  would have taken them all. v474.05 lets them, and then removes the civilization that has none (`kill_civ`), so a
+  //  capital that outgrew the rest of its empire, or stood alone on its island, ended its civilization.
+  const others = cities.filter((city: City): boolean => city !== lost),
+    leavingOne = (picked: City[]): City[] => {
+      if (picked.length < others.length) {
+        return picked;
+      }
+
+      const nearest = others.reduce(
+        (nearest: City | null, city: City): City | null =>
+          nearest === null ||
+          civ1Distance(lost.tile(), city.tile()) <
+            civ1Distance(lost.tile(), nearest.tile())
+            ? city
+            : nearest,
+        null
+      );
+
+      return picked.filter((city: City): boolean => city !== nearest);
+    };
+
   if (rebel * 2 > loyal && rebel <= loyal) {
-    return cities.filter(
-      (city: City): boolean =>
-        city !== lost && rebelLandMasses.has(landMassOf(city))
+    return leavingOne(
+      others.filter((city: City): boolean =>
+        rebelLandMasses.has(landMassOf(city))
+      )
     );
   }
 
@@ -213,7 +238,7 @@ export const rebelCitiesOf = (
       (sum: number, city: City): number => sum + sizeOf(city),
       0
     ),
-    remaining = cities.filter((city: City): boolean => city !== lost),
+    remaining = [...others],
     chosen: City[] = [];
 
   rebel = 0;
@@ -240,5 +265,5 @@ export const rebelCitiesOf = (
     remaining.splice(remaining.indexOf(farthest), 1);
   }
 
-  return chosen;
+  return leavingOne(chosen);
 };

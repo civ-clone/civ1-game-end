@@ -72,6 +72,8 @@ export declare const centralCity: (cities: City[]) => City | null;
  *  - otherwise they take the cities farthest from the capital, one at a time, until they hold a third of the
  *    citizens. `ratio_score` is never set, so `9 * m / 3`: OpenCivOne's `Secession.cs` reads the same, `i * 3`.
  *    v474.05 would go on for ever with no city left more than 1 away; here it stops.
+ *
+ * Either way the loyal side keeps at least one city, where v474.05's could lose them all.
  */
 export declare const rebelCitiesOf: (
   game: Game,

@@ -27,7 +27,8 @@ export declare const civilWarPriority = 900;
  *  with everyone else they are strangers.
  *
  * With no civilization left for the rebels to be, the loser's most central city starts building a Palace instead
- *  (`production = -1`). That is only when the empire would have split: any other lost capital is left to its player.
+ *  (`production = -1`). That is only when the empire would have split, and only for a computer player: any other lost
+ *  capital is left to its player.
  */
 export declare const getRules: (game: Game) => Rule<any, any>[];
 export default getRules;

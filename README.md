@@ -54,11 +54,21 @@ citizens. They take those cities as they are, the units in them and those homed 
 and contact with the loser, with no treaty, so they are at war. They know no one else. Each side gets a Palace in its
 most central city (`centralCity`). `player:civil-war` is emitted with the loser, the rebels and their cities.
 
-With no civilization left for the rebels, the loser's most central city starts building a Palace instead, as v474.05's
-does, and only when the empire would otherwise have split.
+With no civilization left for the rebels, or no city for them to take, a computer player's most central city starts
+building a Palace instead, as v474.05's does, and only when the empire would otherwise have split. A city that can't
+build a Palace (its player has no Masonry) is left as it is. A person's builds are left alone.
 
-Departures: v474.05 never sets the share it would give by rank (`ratio_score` is always 0), so the rebels always take a
-third, as here; its loop for the farthest cities doesn't stop when none is left more than 1 away, and here it does.
+Departures from v474.05:
+
+- It never sets the share it would give by rank (`ratio_score` is always 0), so the rebels always take a third, as here.
+- Its loop for the farthest cities doesn't stop when none is left more than 1 away, and here it does.
+- It can give the rebels every city the loser has left, and then removes the loser. Here the loyal side always keeps
+  one, the nearest the capital.
+- Its ratings are the turn's. Here the rank is read as the capital falls, with only the capital's citizens put back.
+- Continents are walked in the order the game holds its land masses, not by region number.
+- A unit that goes over starts afresh, as any unit that changes sides does (`civ1-unit`): v474.05's keeps its status
+  and only wakes a sentry.
+- Every split adds a civilization while one is unused. v474.05 needs one of its 7 slots free.
 
 ## Scoring
 
