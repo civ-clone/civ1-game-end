@@ -1,4 +1,5 @@
 import { Game, defaultGame } from '@civ-clone/core-game';
+import civilWar from './Rules/CivilWar/civilWar';
 import gameOver from './Rules/GameOver/game-over';
 import playerDefeated from './Rules/Player/defeated';
 import playerRespawn from './Rules/Player/respawn';
@@ -8,6 +9,7 @@ import turnStart from './Rules/Turn/start';
 
 export const register = (game: Game): void =>
   game.rules.register(
+    ...civilWar(game),
     ...gameOver(game.clients, game.engine),
     ...playerDefeated(game.clients, game.gameResult, game.rules, game.turn),
     ...playerRespawn(game),

@@ -29,6 +29,37 @@ The turn loop waits for the players only at the end of a turn. An ending part-wa
 human destroyed) lets the other players finish that turn first. After the human is destroyed nobody can keep playing,
 so the game waits for good.
 
+## Civil war
+
+`Rules/CivilWar/civilWar.ts` is v474.05's civil war (civd `CAPTURE.C` `capunit`, `CIVWAR.C`; civ-clone/web-renderer#125),
+on `base-civil-war`. `civ1-game-end:city/captured/civil-war` runs first of a capture's rules (priority 900), and only for
+a conquest: a city incited, or one that went over of its own accord (`civ1-unit`'s `Revolt`), starts none. Every
+`CivilWar` rule must agree:
+
+- `civ1-game-end:civil-war/computer-player`: the loser is a computer player (and not the barbarians).
+- `civ1-game-end:civil-war/capital`: the city has the Palace.
+- `civ1-game-end:civil-war/cities`: the loser had more than 4 cities, the one taken included.
+- `civ1-game-end:civil-war/outranks-the-person`: the loser ranks above the person playing, whoever took the city (the
+  weakest person, with more than one; with none, no empire splits). The rank is `core-power`'s, with the capital's
+  citizens counted as the loser's still, as v474.05's ratings are the turn's.
+
+`CIVIL_WAR_WHOSE_RULES` names the first and last, for a rule set that decides whose empire splits another way
+(`civ1-enhanced`'s `CIVIL_WAR_BY_CAPTOR`).
+
+The rebels are an unused civilization. `lib/civilWar`'s `rebelCitiesOf` picks their cities as `civil_war` does: every
+city off the capital's continent, when that leaves the rebels more than half of what the loyal side holds and no more
+than it; otherwise the farthest cities from the capital, more than 1 away, until the rebels hold a third of the
+citizens. They take those cities as they are, the units in them and those homed there (`base-civil-war`), and the
+`Seceded` rules give them half the gold, the government, the advances and the research so far, sight of their cities,
+and contact with the loser, with no treaty, so they are at war. They know no one else. Each side gets a Palace in its
+most central city (`centralCity`). `player:civil-war` is emitted with the loser, the rebels and their cities.
+
+With no civilization left for the rebels, the loser's most central city starts building a Palace instead, as v474.05's
+does, and only when the empire would otherwise have split.
+
+Departures: v474.05 never sets the share it would give by rank (`ratio_score` is always 0), so the rebels always take a
+third, as here; its loop for the farthest cities doesn't stop when none is left more than 1 away, and here it does.
+
 ## Scoring
 
 `lib/scoring.ts` has the numbers: the end year, the conquest bonus (`400 + 2 × (550 − turn) + 100 × opponents`, which
