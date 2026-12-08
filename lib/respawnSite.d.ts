@@ -18,7 +18,7 @@ export type RespawnSiteOptions = {
  * Where a destroyed civilization comes back, as v474.05 looks for it: with the loop that starts a civilization (civd
  * `NEWGAME.C` ~238, `init_civ`; civ1-world's `pickSite`, civ-clone/web-renderer#1647). A square of land with no hut,
  * worth at least 12 as a city site, at least 10 from the nearest city, on a continent with 32 squares a civilization
- * could start on (one fewer each 16 turns: `32 - turn_tick / 16 - trial / 64`), after AD 1 a continent nobody has a city on, and away from
+ * could start on (one fewer each 16 turns: `32 - turn_tick / 16 - trial / 64`), after AD 1 a continent no civilization has a city on (a Barbarian city doesn't count), and away from
  * the map's edges. Its 2,000 tries relax the site by 1 every 32, and the distance and the room by 1 every 64. `null`
  * means there is nowhere, as 2,000 failed tries do.
  *

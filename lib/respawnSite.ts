@@ -4,6 +4,7 @@ import LandMass from '@civ-clone/core-world/LandMass';
 import { TerrainFeatureRegistry } from '@civ-clone/core-terrain-feature/TerrainFeatureRegistry';
 import Tile from '@civ-clone/core-world/Tile';
 import Unit from '@civ-clone/core-unit/Unit';
+import isBarbarian from '@civ-clone/base-civilization-barbarian/isBarbarian';
 import { pickSite } from '@civ-clone/civ1-world/Rules/Player/pick-start-tile';
 
 export type RespawnSiteOptions = {
@@ -23,7 +24,7 @@ export type RespawnSiteOptions = {
  * Where a destroyed civilization comes back, as v474.05 looks for it: with the loop that starts a civilization (civd
  * `NEWGAME.C` ~238, `init_civ`; civ1-world's `pickSite`, civ-clone/web-renderer#1647). A square of land with no hut,
  * worth at least 12 as a city site, at least 10 from the nearest city, on a continent with 32 squares a civilization
- * could start on (one fewer each 16 turns: `32 - turn_tick / 16 - trial / 64`), after AD 1 a continent nobody has a city on, and away from
+ * could start on (one fewer each 16 turns: `32 - turn_tick / 16 - trial / 64`), after AD 1 a continent no civilization has a city on (a Barbarian city doesn't count), and away from
  * the map's edges. Its 2,000 tries relax the site by 1 every 32, and the distance and the room by 1 every 64. `null`
  * means there is nowhere, as 2,000 failed tries do.
  *
@@ -48,8 +49,12 @@ export const respawnSite = ({
     return null;
   }
 
-  const cityTiles = cities
-      .filter((city: City): boolean => !city.destroyed())
+  const standing = cities.filter((city: City): boolean => !city.destroyed()),
+    cityTiles = standing.map((city: City): Tile => city.tile()),
+    // v474.05 counts the seven civilizations' cities on a continent, not the Barbarians' (civd `NEWGAME.C` 196,
+    //  civ-clone/web-renderer#1756): a continent holding only theirs is still nobody's.
+    civilizationCityTiles = standing
+      .filter((city: City): boolean => !isBarbarian(city.player()))
       .map((city: City): Tile => city.tile()),
     occupied = new Set<Tile>(
       units
@@ -58,7 +63,9 @@ export const respawnSite = ({
     ),
     settled = new Set<LandMass>(
       landMasses.filter((landMass: LandMass): boolean =>
-        landMass.tiles().some((tile: Tile): boolean => cityTiles.includes(tile))
+        landMass
+          .tiles()
+          .some((tile: Tile): boolean => civilizationCityTiles.includes(tile))
       )
     );
 

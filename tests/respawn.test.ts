@@ -1,3 +1,5 @@
+import Barbarian from '@civ-clone/base-civilization-barbarian/Barbarian';
+import Civilization from '@civ-clone/core-civilization/Civilization';
 import { Grassland, Ocean } from '@civ-clone/civ1-world/Terrains';
 import Generator from '@civ-clone/core-world-generator/Generator';
 import Terrain from '@civ-clone/core-terrain/Terrain';
@@ -52,8 +54,14 @@ const world = (): Promise<World> =>
       new RuleRegistry(),
       new LandMassRegistry()
     ),
-  cityOn = (tile: Tile, destroyed = false) =>
-    ({ destroyed: () => destroyed, tile: () => tile } as unknown as City),
+  cityOn = (tile: Tile, destroyed = false, barbarian = false) =>
+    ({
+      destroyed: () => destroyed,
+      tile: () => tile,
+      player: () => ({
+        civilization: () => (barbarian ? new Barbarian() : new Civilization()),
+      }),
+    } as unknown as City),
   unitOn = (tile: Tile, destroyed = false) =>
     ({ destroyed: () => destroyed, tile: () => tile } as unknown as Unit),
   hutsOn = (tiles: Tile[]) =>
@@ -125,6 +133,23 @@ describe('respawnSite', (): void => {
     expect(site(map, { cities })).not.to.equal(null);
     expect(site(map, { ad: true, cities })).to.equal(null);
     expect(site(map, { ad: true })).not.to.equal(null);
+  });
+
+  // civ-clone/web-renderer#1756: v474.05 counts the civilizations' cities there, not the Barbarians'.
+  it('after AD 1 still comes back on a continent holding only a Barbarian city, 10 from it', async (): Promise<void> => {
+    const map = await world(),
+      camp = map.get(40, 25);
+
+    randomValues.forEach((random) => {
+      const chosen = site(map, {
+        ad: true,
+        cities: [cityOn(camp, false, true)],
+        randomNumberGenerator: () => random,
+      })!;
+
+      expect(chosen).not.to.equal(null);
+      expect(civ1Distance(chosen, camp)).to.be.at.least(10);
+    });
   });
 
   it('after AD 1 comes back on the continent with no city, not the one with', async (): Promise<void> => {
