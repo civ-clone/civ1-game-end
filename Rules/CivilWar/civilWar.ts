@@ -67,9 +67,9 @@ export const civilWarPriority = 900;
  *  Palace goes to its most central city. They are in contact with the loser and have no treaty with it, so at war;
  *  with everyone else they are strangers.
  *
- * With no civilization left for the rebels to be, the loser's most central city starts building a Palace instead
- *  (`production = -1`). That is only when the empire would have split, and only for a computer player: any other lost
- *  capital is left to its player.
+ * With no civilization left for the rebels to be, or no city for them to take, the loser's most central city starts
+ *  building a Palace instead (`production = -1`). That is only when the empire would have split, and only for a
+ *  computer player: any other lost capital is left to its player.
  */
 export const getRules = (game: Game): Rule<any, any>[] => {
   const rebuild = (loser: Player): void => {

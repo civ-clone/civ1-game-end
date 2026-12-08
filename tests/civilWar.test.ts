@@ -473,6 +473,36 @@ describe('civil war: the rebel cities (civil_war ~78)', (): void => {
     expect(nearer.player()).to.equal(loser);
   });
 
+  it('falls back to the farthest cities when the continents would give the rebels more than the loyal side', async (): Promise<void> => {
+    const { city, game, join } = await setUp(islands),
+      loser = join('Reds'),
+      capital = city(loser, 0, 0, 2);
+
+    city(loser, 5, 0, 1);
+    city(loser, 6, 2, 1);
+
+    const big = city(loser, 5, 5, 3);
+
+    // Loyal 2, the other continent 5: too many for the continents. The farthest has 3, a third of the 7 and more.
+    expect(names(rebelCitiesOf(game, loser, capital))).to.deep.equal(
+      names([big])
+    );
+  });
+
+  it('keeps the earlier of two cities as near the capital', async (): Promise<void> => {
+    const { city, game, join } = await setUp(),
+      loser = join('Reds'),
+      capital = city(loser, 0, 0, 9),
+      // 2 away, one of them across the edge of the map.
+      first = city(loser, 8, 0, 1),
+      second = city(loser, 2, 0, 1);
+
+    expect(names(rebelCitiesOf(game, loser, capital))).to.deep.equal(
+      names([second])
+    );
+    expect(first.player()).to.equal(loser);
+  });
+
   it('finds the most central city, the first of two as central', async (): Promise<void> => {
     const { city, join } = await setUp(),
       loser = join('Reds'),
@@ -694,6 +724,35 @@ describe('civil war: the split (civil_war)', (): void => {
 
     expect(game.cities.getByPlayer(loser)).to.have.length(4);
     expect(built).to.deep.equal([]);
+  });
+
+  it('with no city for the rebels to take, has the most central city start a Palace too, and adds no one', async (): Promise<void> => {
+    const { city, game, join } = await setUp(),
+      loser = join('Reds'),
+      captor = join('Oranges'),
+      capital = city(loser, 2, 2, 4),
+      built: unknown[] = [];
+
+    join('Yellows', true);
+    // Every other city is 1 from the capital, so none is far enough to rebel.
+    [
+      [1, 2],
+      [3, 2],
+      [2, 1],
+      [2, 3],
+    ].forEach(([x, y]) => city(loser, x, y, 1));
+    new Palace(capital, game.rules);
+    Object.assign(game.cityBuilds, {
+      getByCity: (city: City) => ({
+        build: (Type: unknown) => built.push([city.name(), Type]),
+      }),
+    });
+
+    capital.capture(captor);
+
+    expect(game.players.entries()).to.have.length(3);
+    expect(built).to.have.length(1);
+    expect((built[0] as unknown[])[1]).to.equal(Palace);
   });
 
   it('leaves a lost capital that starts no civil war alone', async (): Promise<void> => {
