@@ -1,119 +1,214 @@
-import { Grassland, Ocean, Tundra } from '@civ-clone/civ1-world/Terrains';
+import { Grassland, Ocean } from '@civ-clone/civ1-world/Terrains';
+import Generator from '@civ-clone/core-world-generator/Generator';
+import Terrain from '@civ-clone/core-terrain/Terrain';
 import City from '@civ-clone/core-city/City';
 import GoodyHutRegistry from '@civ-clone/core-goody-hut/GoodyHutRegistry';
-import LandMass from '@civ-clone/core-world/LandMass';
-import Terrain from '@civ-clone/core-terrain/Terrain';
 import Tile from '@civ-clone/core-world/Tile';
 import Unit from '@civ-clone/core-unit/Unit';
 import { expect } from 'chai';
 import { lastRespawnTurn } from '../Rules/Player/respawn';
 import inheritedAdvances from '../lib/inheritedAdvances';
+import {
+  generateGenerator,
+  generateWorld,
+} from '@civ-clone/core-world/tests/lib/buildWorld';
+import LandMassRegistry from '@civ-clone/core-world/LandMassRegistry';
+import RuleRegistry from '@civ-clone/core-rule/RuleRegistry';
+import TerrainFeatureRegistry from '@civ-clone/core-terrain-feature/TerrainFeatureRegistry';
+import World from '@civ-clone/core-world/World';
+import civ1Distance from '@civ-clone/civ1-world/lib/civ1Distance';
 import respawnSite from '../lib/respawnSite';
 
-// Just enough of a world for `respawnSite`: a 40 × 40 map, each tile of its own terrain, and landmasses as lists.
-const map = { width: () => 40, height: () => 40 },
-  tile = (x: number, y: number, TerrainType: typeof Terrain = Grassland) => {
-    const terrain = new (TerrainType as unknown as new () => Terrain)();
+// v474.05's own map size, so its edges are its 8 squares, all Grassland: one continent, every square worth the same.
+const world = (): Promise<World> =>
+    generateWorld(
+      generateGenerator(50, 80, Grassland),
+      new RuleRegistry(),
+      new LandMassRegistry()
+    ),
+  // Two continents of Grassland in the sea: a large one, every square of it within 10 of its middle, and a small one of
+  //  20 squares, far from it.
+  onLarge = (x: number, y: number): boolean =>
+    x >= 12 && x <= 20 && y >= 16 && y <= 24,
+  onSmall = (x: number, y: number): boolean =>
+    x >= 50 && x <= 54 && y >= 20 && y <= 23,
+  twoContinents = (): Promise<World> =>
+    generateWorld(
+      new (class extends Generator {
+        async generate(): Promise<Terrain[]> {
+          return Array.from(
+            { length: this.height() * this.width() },
+            (_, i): Terrain => {
+              const x = i % this.width(),
+                y = Math.floor(i / this.width());
 
-    return {
-      isLand: () => !(terrain instanceof Ocean),
-      map: () => map,
-      terrain: () => terrain,
-      x: () => x,
-      y: () => y,
-    } as unknown as Tile;
-  },
-  landMass = (tiles: Tile[]) => ({ tiles: () => tiles } as unknown as LandMass),
-  cityOn = (tile: Tile) => ({ tile: () => tile } as unknown as City),
-  unitOn = (tile: Tile) => ({ tile: () => tile } as unknown as Unit),
-  row = (y: number, from: number, to: number, TerrainType?: typeof Terrain) =>
-    new Array(to - from + 1)
-      .fill(0)
-      .map((_, i) => tile(from + i, y, TerrainType));
+              return onLarge(x, y) || onSmall(x, y)
+                ? new Grassland()
+                : new Ocean();
+            }
+          );
+        }
+      })(50, 80),
+      new RuleRegistry(),
+      new LandMassRegistry()
+    ),
+  cityOn = (tile: Tile, destroyed = false) =>
+    ({ destroyed: () => destroyed, tile: () => tile } as unknown as City),
+  unitOn = (tile: Tile, destroyed = false) =>
+    ({ destroyed: () => destroyed, tile: () => tile } as unknown as Unit),
+  hutsOn = (tiles: Tile[]) =>
+    ({
+      entries: () => tiles.map((tile) => ({ tile: () => tile })),
+    } as unknown as GoodyHutRegistry),
+  randomValues = Array.from({ length: 50 }, (_, i) => i / 50);
 
-const site = (overrides: Partial<Parameters<typeof respawnSite>[0]> = {}) =>
+const site = (
+  world: World,
+  overrides: Partial<Parameters<typeof respawnSite>[0]> = {}
+) =>
   respawnSite({
     ad: false,
     cities: [],
-    goodyHuts: new GoodyHutRegistry(),
-    landMasses: [],
+    goodyHuts: hutsOn([]),
+    landMasses: world.landMasses(),
     randomNumberGenerator: () => 0,
+    terrainFeatures: new TerrainFeatureRegistry(),
     turn: 100,
     units: [],
     ...overrides,
   });
 
+// civ-clone/web-renderer#1647: the loop that starts a civilization (civ1-world's `pickSite`, tested there for the
+//  land's worth and how the tries relax), with what a civilization coming back adds.
 describe('respawnSite', (): void => {
-  it('comes back on empty land at least 10 from any city, when there is room', (): void => {
-    // A long strip of 40 Grassland: room for the 32 − 100/32 = 29 that turn 100 asks for.
-    const strip = row(10, 0, 39),
-      capital = cityOn(strip[0]);
+  it('comes back at least 10 from any city, and away from the edges of the map', async (): Promise<void> => {
+    const map = await world(),
+      capital = map.get(40, 25);
 
-    const chosen = site({
-      cities: [capital],
-      landMasses: [landMass(strip)],
-      units: [unitOn(strip[10])],
-    })!;
+    randomValues.forEach((random) => {
+      const chosen = site(map, {
+        cities: [cityOn(capital)],
+        randomNumberGenerator: () => random,
+      })!;
 
-    expect(chosen.x()).to.equal(11);
+      expect(civ1Distance(chosen, capital)).to.be.at.least(10);
+      expect(chosen.x()).to.be.within(8, 71);
+      expect(chosen.y()).to.be.within(8, 41);
+    });
   });
 
-  it('leaves out start-squares with a hut on them', (): void => {
-    const strip = row(10, 0, 39),
-      goodyHuts = {
-        getByTile: (tile: Tile) => (tile === strip[0] ? {} : null),
-      } as unknown as GoodyHutRegistry;
+  it('never comes back on a hut, or on a square a unit stands on', async (): Promise<void> => {
+    const map = await world(),
+      inColumn = (x: number): Tile[] =>
+        map.filter((tile: Tile): boolean => tile.x() !== x);
 
-    expect(site({ goodyHuts, landMasses: [landMass(strip)] })!.x()).to.equal(1);
+    randomValues.forEach((random) => {
+      expect(
+        site(map, {
+          goodyHuts: hutsOn(inColumn(20)),
+          randomNumberGenerator: () => random,
+        })!.x()
+      ).to.equal(20);
+      expect(
+        site(map, {
+          randomNumberGenerator: () => random,
+          units: inColumn(30).map((tile) => unitOn(tile)),
+        })!.x()
+      ).to.equal(30);
+    });
   });
 
-  it('only comes back on a continent nobody has settled after AD 1', (): void => {
-    const settled = row(10, 0, 39),
-      empty = row(20, 0, 39);
+  it('only comes back on a continent nobody has settled after AD 1', async (): Promise<void> => {
+    const map = await world(),
+      cities = [cityOn(map.get(40, 25))];
 
-    const chosen = site({
-      ad: true,
-      cities: [cityOn(settled[39])],
-      landMasses: [landMass(settled), landMass(empty)],
-    })!;
-
-    expect(chosen.y()).to.equal(20);
+    expect(site(map, { cities })).not.to.equal(null);
+    expect(site(map, { ad: true, cities })).to.equal(null);
+    expect(site(map, { ad: true })).not.to.equal(null);
   });
 
-  it('settles for less room and ground as the tries run out, and has nowhere when it never finds any', (): void => {
-    // Too small for the room asked of any continent: nowhere at all.
-    expect(site({ landMasses: [landMass(row(10, 0, 5))] })).to.equal(null);
-    // Room, but every start square taken: it takes Tundra once it stops asking for start terrain.
-    // 80 Grassland: room enough for the 35 asked once it stops asking for start terrain, at try 384.
-    const grassland = [...row(10, 0, 39), ...row(11, 0, 39)],
-      tundra = row(12, 0, 4, Tundra);
+  it('after AD 1 comes back on the continent with no city, not the one with', async (): Promise<void> => {
+    const map = await twoContinents(),
+      cities = [cityOn(map.get(16, 20))];
 
+    randomValues.forEach((random) => {
+      const chosen = site(map, {
+        ad: true,
+        cities,
+        randomNumberGenerator: () => random,
+      })!;
+
+      expect(onSmall(chosen.x(), chosen.y())).to.equal(true);
+    });
+  });
+
+  it('asks a continent for less room as the game goes on: one square fewer each 16 turns', async (): Promise<void> => {
+    const map = await twoContinents(),
+      cities = [cityOn(map.get(16, 20))],
+      onSmallAt = (turn: number): boolean[] =>
+        randomValues.map((random) => {
+          const chosen = site(map, {
+            cities,
+            randomNumberGenerator: () => random,
+            turn,
+          })!;
+
+          return onSmall(chosen.x(), chosen.y());
+        });
+
+    // The large continent's squares are at most 6 from its city, so they will do once the 10 asked has relaxed by 4.
+    //  At the start a continent is asked for 32 squares, 12 more than the small one has: the large one comes first.
+    expect(onSmallAt(0)).to.not.include(true);
+    // 127 turns in it still asks for 25, 5 more than it has.
+    expect(onSmallAt(127)).to.not.include(true);
+    // From turn 144 it asks for 23, 3 more: the small continent comes first.
+    expect(onSmallAt(144)).to.not.include(false);
+    // And from turn 192 for 20, when it will do at once.
+    expect(onSmallAt(192)).to.not.include(false);
+  });
+
+  it('takes no notice of a city or a unit that has been destroyed', async (): Promise<void> => {
+    const map = await world(),
+      ruin = map.get(40, 25),
+      inColumn = (x: number): Tile[] =>
+        map.filter((tile: Tile): boolean => tile.x() !== x);
+
+    // A razed city doesn't make its continent a settled one, and its square can be taken.
     expect(
-      site({
-        landMasses: [landMass([...grassland, ...tundra])],
-        units: grassland.map(unitOn),
-      })!.terrain()
-    ).to.be.instanceOf(Tundra);
-    expect(site({ landMasses: [landMass(row(10, 0, 39, Ocean))] })).to.equal(
-      null
-    );
-  });
-});
-
-describe('respawnSite near the poles', (): void => {
-  it('never comes back within 8 rows of a pole on a 50-row map', (): void => {
-    const poles = { width: () => 40, height: () => 50 },
-      polarRow = (y: number): Tile[] =>
-        row(y, 0, 39).map(
-          (tile: Tile) => ({ ...tile, map: () => poles } as unknown as Tile)
-        );
-
+      site(map, {
+        ad: true,
+        cities: [cityOn(ruin, true)],
+        units: map
+          .filter((tile: Tile): boolean => tile !== ruin)
+          .map((tile) => unitOn(tile)),
+      })
+    ).to.equal(ruin);
+    // Nor do dead units hold their squares.
     expect(
-      site({ landMasses: [landMass([...polarRow(0), ...polarRow(49)])] })
+      new Set(
+        randomValues.map((random) =>
+          site(map, {
+            randomNumberGenerator: () => random,
+            units: inColumn(30).map((tile) => unitOn(tile, true)),
+          })!.x()
+        )
+      ).size
+    ).to.be.above(1);
+  });
+
+  it('has nowhere with no land at all', (): void => {
+    expect(
+      respawnSite({
+        ad: false,
+        cities: [],
+        goodyHuts: hutsOn([]),
+        landMasses: [],
+        randomNumberGenerator: () => 0,
+        terrainFeatures: new TerrainFeatureRegistry(),
+        turn: 100,
+        units: [],
+      })
     ).to.equal(null);
-    expect(
-      site({ landMasses: [landMass([...polarRow(7), ...polarRow(8)])] })!.y()
-    ).to.equal(8);
   });
 });
 

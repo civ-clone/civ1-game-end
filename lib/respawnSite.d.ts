@@ -1,6 +1,7 @@
 import City from '@civ-clone/core-city/City';
 import { GoodyHutRegistry } from '@civ-clone/core-goody-hut/GoodyHutRegistry';
 import LandMass from '@civ-clone/core-world/LandMass';
+import { TerrainFeatureRegistry } from '@civ-clone/core-terrain-feature/TerrainFeatureRegistry';
 import Tile from '@civ-clone/core-world/Tile';
 import Unit from '@civ-clone/core-unit/Unit';
 export type RespawnSiteOptions = {
@@ -9,17 +10,20 @@ export type RespawnSiteOptions = {
   landMasses: LandMass[];
   ad: boolean;
   randomNumberGenerator: () => number;
+  terrainFeatures: TerrainFeatureRegistry;
   turn: number;
   units: Unit[];
 };
 /**
- * Where a destroyed civilization comes back, as v474.05 looks for it (`StartGameMenu.cs` `F5_0000_07c7`): an empty
- * square of land with no hut, at least 10 from the nearest city, good to build on, on a continent with room for 32
- * more cities (one fewer each 32 turns), after AD 1 a continent nobody has a city on, and away from the poles. Its
- * 2,000 random tries relax the distance by 1 every 64 and the ground every 32, while the room asked for grows by 1
- * every 64 (`+ tryCount / 64`, as the decompile has it), so late tries only take big continents. Here each step is
- * tried in turn, choosing at random among the squares that pass, and `null` means there is nowhere, as 2,000 failed
- * tries do.
+ * Where a destroyed civilization comes back, as v474.05 looks for it: with the loop that starts a civilization (civd
+ * `NEWGAME.C` ~238, `init_civ`; civ1-world's `pickSite`, civ-clone/web-renderer#1647). A square of land with no hut,
+ * worth at least 12 as a city site, at least 10 from the nearest city, on a continent with 32 squares a civilization
+ * could start on (one fewer each 16 turns: `32 - turn_tick / 16 - trial / 64`), after AD 1 a continent nobody has a city on, and away from
+ * the map's edges. Its 2,000 tries relax the site by 1 every 32, and the distance and the room by 1 every 64. `null`
+ * means there is nowhere, as 2,000 failed tries do.
+ *
+ * Never a square a unit stands on, which v474.05 doesn't ask: it would put the Settlers in with them. Cities and units
+ * that have been destroyed count for nothing, as the registries' `entries()` still hold them.
  */
 export declare const respawnSite: ({
   ad,
@@ -27,6 +31,7 @@ export declare const respawnSite: ({
   goodyHuts,
   landMasses,
   randomNumberGenerator,
+  terrainFeatures,
   turn,
   units,
 }: RespawnSiteOptions) => Tile | null;

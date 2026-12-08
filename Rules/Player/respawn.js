@@ -28,6 +28,7 @@ const getRules = (game) => [
                 goodyHuts: game.goodyHuts,
                 landMasses: game.landMasses.entries(),
                 randomNumberGenerator: game.rng,
+                terrainFeatures: game.terrainFeatures,
                 turn: game.turn.value() - 1,
                 units: game.units.entries(),
             }),

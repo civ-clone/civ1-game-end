@@ -10,6 +10,7 @@ export type RespawnGame = AddPlayerGame &
     | 'goodyHuts'
     | 'landMasses'
     | 'playerResearch'
+    | 'terrainFeatures'
     | 'turn'
     | 'units'
     | 'year'
