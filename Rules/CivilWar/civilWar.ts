@@ -30,11 +30,13 @@ import Gold from '@civ-clone/base-city-yield-gold/Gold';
 import Government from '@civ-clone/core-government/Government';
 import { Palace } from '@civ-clone/library-city/CityImprovements';
 import Player from '@civ-clone/core-player/Player';
+import Never from '@civ-clone/core-diplomacy/Expiries/Never';
 import Priority from '@civ-clone/core-rule/Priority';
 import RebelCities from '@civ-clone/base-civil-war/Rules/RebelCities';
 import Research from '@civ-clone/core-science/Yields/Research';
 import Rule from '@civ-clone/core-rule/Rule';
 import Seceded from '@civ-clone/base-civil-war/Rules/Seceded';
+import Vendetta from '@civ-clone/library-diplomacy/Declarations/Vendetta';
 import isBarbarian from '@civ-clone/base-civilization-barbarian/isBarbarian';
 import isHuman from '@civ-clone/civ1-difficulty/isHuman';
 import { isRevolt } from '@civ-clone/civ1-unit/lib/revolt';
@@ -219,6 +221,12 @@ export const getRules = (game: Game): Rule<any, any>[] => {
       SECEDED_CONTACT_RULE,
       new Effect((rebels: Player, loser: Player): void => {
         makeContact(game.interactions, rebels, loser, game.rules, game.turn);
+
+        // The `8` of that `|= 9`: the rebels hold a Vendetta against the empire they left, and it holds none against
+        //  them. After the government rule above, as a change of government drops the grudges a player holds.
+        game.interactions.register(
+          new Vendetta(rebels, loser, new Never(), game.rules)
+        );
       })
     ),
 
