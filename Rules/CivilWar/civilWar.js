@@ -10,10 +10,12 @@ const Criterion_1 = require("@civ-clone/core-rule/Criterion");
 const Effect_1 = require("@civ-clone/core-rule/Effect");
 const Gold_1 = require("@civ-clone/base-city-yield-gold/Gold");
 const CityImprovements_1 = require("@civ-clone/library-city/CityImprovements");
+const Never_1 = require("@civ-clone/core-diplomacy/Expiries/Never");
 const Priority_1 = require("@civ-clone/core-rule/Priority");
 const RebelCities_1 = require("@civ-clone/base-civil-war/Rules/RebelCities");
 const Research_1 = require("@civ-clone/core-science/Yields/Research");
 const Seceded_1 = require("@civ-clone/base-civil-war/Rules/Seceded");
+const Vendetta_1 = require("@civ-clone/library-diplomacy/Declarations/Vendetta");
 const isBarbarian_1 = require("@civ-clone/base-civilization-barbarian/isBarbarian");
 const isHuman_1 = require("@civ-clone/civ1-difficulty/isHuman");
 const revolt_1 = require("@civ-clone/civ1-unit/lib/revolt");
@@ -128,6 +130,9 @@ const getRules = (game) => {
         //  units meet.
         new Seceded_1.default(RuleIds_1.SECEDED_CONTACT_RULE, new Effect_1.default((rebels, loser) => {
             (0, makeContact_1.default)(game.interactions, rebels, loser, game.rules, game.turn);
+            // The `8` of that `|= 9`: the rebels hold a Vendetta against the empire they left, and it holds none against
+            //  them. After the government rule above, as a change of government drops the grudges a player holds.
+            game.interactions.register(new Vendetta_1.default(rebels, loser, new Never_1.default(), game.rules));
         })),
         // `central_city`, for each side: the captured capital is no longer the loser's. v474.05 gives the loser's only to
         //  a computer player, the only kind that splits there; here to whichever empire a rule set lets split.

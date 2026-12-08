@@ -22,6 +22,8 @@ import CityImprovement from '@civ-clone/core-city-improvement/CityImprovement';
 import Civilization from '@civ-clone/core-civilization/Civilization';
 import Client from '@civ-clone/core-client/Client';
 import Contact from '@civ-clone/base-diplomacy-interaction-contact/Contact';
+import Vendetta from '@civ-clone/library-diplomacy/Declarations/Vendetta';
+import { hasVendetta } from '@civ-clone/library-diplomacy/lib/holds';
 import Created from '@civ-clone/core-city-improvement/Rules/Created';
 import Effect from '@civ-clone/core-rule/Effect';
 import { Game } from '@civ-clone/core-game';
@@ -651,7 +653,7 @@ describe('civil war: the split (civil_war)', (): void => {
     expect(research.progress().value()).to.equal(7);
   });
 
-  it('leaves the rebels in contact with the loser and no one else, with no treaty', async (): Promise<void> => {
+  it('leaves the rebels in contact with the loser and no one else, with no treaty and a grudge', async (): Promise<void> => {
     const { captor, game, loser, person } = await war(),
       [rebels] = game.players
         .entries()
@@ -661,7 +663,10 @@ describe('civil war: the split (civil_war)', (): void => {
       game.interactions
         .getByPlayers(rebels, loser)
         .map((interaction) => interaction.constructor)
-    ).to.deep.equal([Contact]);
+    ).to.deep.equal([Contact, Vendetta]);
+    // The rebels hold the grudge, against the empire they left (civ-clone/web-renderer#398).
+    expect(hasVendetta(rebels, loser, game.interactions)).true;
+    expect(hasVendetta(loser, rebels, game.interactions)).false;
     expect(game.interactions.getByPlayers(rebels, captor)).to.have.length(0);
     expect(game.interactions.getByPlayers(rebels, person)).to.have.length(0);
   });
