@@ -1,4 +1,6 @@
-import { Grassland } from '@civ-clone/civ1-world/Terrains';
+import { Grassland, Ocean } from '@civ-clone/civ1-world/Terrains';
+import Generator from '@civ-clone/core-world-generator/Generator';
+import Terrain from '@civ-clone/core-terrain/Terrain';
 import City from '@civ-clone/core-city/City';
 import GoodyHutRegistry from '@civ-clone/core-goody-hut/GoodyHutRegistry';
 import Tile from '@civ-clone/core-world/Tile';
@@ -24,8 +26,36 @@ const world = (): Promise<World> =>
       new RuleRegistry(),
       new LandMassRegistry()
     ),
-  cityOn = (tile: Tile) => ({ tile: () => tile } as unknown as City),
-  unitOn = (tile: Tile) => ({ tile: () => tile } as unknown as Unit),
+  // Two continents of Grassland in the sea: a large one, every square of it within 10 of its middle, and a small one of
+  //  20 squares, far from it.
+  onLarge = (x: number, y: number): boolean =>
+    x >= 12 && x <= 20 && y >= 16 && y <= 24,
+  onSmall = (x: number, y: number): boolean =>
+    x >= 50 && x <= 54 && y >= 20 && y <= 23,
+  twoContinents = (): Promise<World> =>
+    generateWorld(
+      new (class extends Generator {
+        async generate(): Promise<Terrain[]> {
+          return Array.from(
+            { length: this.height() * this.width() },
+            (_, i): Terrain => {
+              const x = i % this.width(),
+                y = Math.floor(i / this.width());
+
+              return onLarge(x, y) || onSmall(x, y)
+                ? new Grassland()
+                : new Ocean();
+            }
+          );
+        }
+      })(50, 80),
+      new RuleRegistry(),
+      new LandMassRegistry()
+    ),
+  cityOn = (tile: Tile, destroyed = false) =>
+    ({ destroyed: () => destroyed, tile: () => tile } as unknown as City),
+  unitOn = (tile: Tile, destroyed = false) =>
+    ({ destroyed: () => destroyed, tile: () => tile } as unknown as Unit),
   hutsOn = (tiles: Tile[]) =>
     ({
       entries: () => tiles.map((tile) => ({ tile: () => tile })),
@@ -82,7 +112,7 @@ describe('respawnSite', (): void => {
       expect(
         site(map, {
           randomNumberGenerator: () => random,
-          units: inColumn(30).map(unitOn),
+          units: inColumn(30).map((tile) => unitOn(tile)),
         })!.x()
       ).to.equal(30);
     });
@@ -95,6 +125,75 @@ describe('respawnSite', (): void => {
     expect(site(map, { cities })).not.to.equal(null);
     expect(site(map, { ad: true, cities })).to.equal(null);
     expect(site(map, { ad: true })).not.to.equal(null);
+  });
+
+  it('after AD 1 comes back on the continent with no city, not the one with', async (): Promise<void> => {
+    const map = await twoContinents(),
+      cities = [cityOn(map.get(16, 20))];
+
+    randomValues.forEach((random) => {
+      const chosen = site(map, {
+        ad: true,
+        cities,
+        randomNumberGenerator: () => random,
+      })!;
+
+      expect(onSmall(chosen.x(), chosen.y())).to.equal(true);
+    });
+  });
+
+  it('asks a continent for less room as the game goes on: one square fewer each 16 turns', async (): Promise<void> => {
+    const map = await twoContinents(),
+      cities = [cityOn(map.get(16, 20))],
+      onSmallAt = (turn: number): boolean[] =>
+        randomValues.map((random) => {
+          const chosen = site(map, {
+            cities,
+            randomNumberGenerator: () => random,
+            turn,
+          })!;
+
+          return onSmall(chosen.x(), chosen.y());
+        });
+
+    // The large continent's squares are at most 6 from its city, so they will do once the 10 asked has relaxed by 4.
+    //  At the start a continent is asked for 32 squares, 12 more than the small one has: the large one comes first.
+    expect(onSmallAt(0)).to.not.include(true);
+    // 127 turns in it still asks for 25, 5 more than it has.
+    expect(onSmallAt(127)).to.not.include(true);
+    // From turn 144 it asks for 23, 3 more: the small continent comes first.
+    expect(onSmallAt(144)).to.not.include(false);
+    // And from turn 192 for 20, when it will do at once.
+    expect(onSmallAt(192)).to.not.include(false);
+  });
+
+  it('takes no notice of a city or a unit that has been destroyed', async (): Promise<void> => {
+    const map = await world(),
+      ruin = map.get(40, 25),
+      inColumn = (x: number): Tile[] =>
+        map.filter((tile: Tile): boolean => tile.x() !== x);
+
+    // A razed city doesn't make its continent a settled one, and its square can be taken.
+    expect(
+      site(map, {
+        ad: true,
+        cities: [cityOn(ruin, true)],
+        units: map
+          .filter((tile: Tile): boolean => tile !== ruin)
+          .map((tile) => unitOn(tile)),
+      })
+    ).to.equal(ruin);
+    // Nor do dead units hold their squares.
+    expect(
+      new Set(
+        randomValues.map((random) =>
+          site(map, {
+            randomNumberGenerator: () => random,
+            units: inColumn(30).map((tile) => unitOn(tile, true)),
+          })!.x()
+        )
+      ).size
+    ).to.be.above(1);
   });
 
   it('has nowhere with no land at all', (): void => {
