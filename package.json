@@ -24,7 +24,7 @@
     "@civ-clone/core-civilization": "^0.1.9",
     "@civ-clone/core-terrain": "^0.1.4",
     "@civ-clone/core-treasury": "^0.1.10",
-    "@civ-clone/core-world-generator": "^0.1.9",
+    "@civ-clone/core-world-generator": "^0.1.10",
     "@types/chai": "^4.0.0",
     "@types/mocha": "^10.0.0",
     "@types/node": "^16.0.0",
