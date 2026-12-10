@@ -1,4 +1,5 @@
 import City from '@civ-clone/core-city/City';
+import RuleRegistry from '@civ-clone/core-rule/RuleRegistry';
 import { GoodyHutRegistry } from '@civ-clone/core-goody-hut/GoodyHutRegistry';
 import LandMass from '@civ-clone/core-world/LandMass';
 import { TerrainFeatureRegistry } from '@civ-clone/core-terrain-feature/TerrainFeatureRegistry';
@@ -13,6 +14,8 @@ export type RespawnSiteOptions = {
   terrainFeatures: TerrainFeatureRegistry;
   turn: number;
   units: Unit[];
+  /** Asked whether a square may be started on (core-world-generator's `StartTileAllowed`): the shared one unless given. */
+  ruleRegistry?: RuleRegistry;
 };
 /**
  * Where a destroyed civilization comes back, as v474.05 looks for it: with the loop that starts a civilization (civd
@@ -23,7 +26,8 @@ export type RespawnSiteOptions = {
  * means there is nowhere, as 2,000 failed tries do.
  *
  * Never a square a unit stands on, which v474.05 doesn't ask: it would put the Settlers in with them. Cities and units
- * that have been destroyed count for nothing, as the registries' `entries()` still hold them.
+ * that have been destroyed count for nothing, as the registries' `entries()` still hold them. As `pickSite` does, never
+ * a square an add-on's `StartTileAllowed` rules rule out.
  */
 export declare const respawnSite: ({
   ad,
@@ -34,5 +38,6 @@ export declare const respawnSite: ({
   terrainFeatures,
   turn,
   units,
+  ruleRegistry,
 }: RespawnSiteOptions) => Tile | null;
 export default respawnSite;

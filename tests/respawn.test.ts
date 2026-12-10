@@ -16,6 +16,9 @@ import {
 } from '@civ-clone/core-world/tests/lib/buildWorld';
 import LandMassRegistry from '@civ-clone/core-world/LandMassRegistry';
 import RuleRegistry from '@civ-clone/core-rule/RuleRegistry';
+import Criterion from '@civ-clone/core-rule/Criterion';
+import Effect from '@civ-clone/core-rule/Effect';
+import StartTileAllowed from '@civ-clone/core-world-generator/Rules/StartTileAllowed';
 import TerrainFeatureRegistry from '@civ-clone/core-terrain-feature/TerrainFeatureRegistry';
 import World from '@civ-clone/core-world/World';
 import civ1Distance from '@civ-clone/civ1-world/lib/civ1Distance';
@@ -89,6 +92,28 @@ const site = (
 // civ-clone/web-renderer#1647: the loop that starts a civilization (civ1-world's `pickSite`, tested there for the
 //  land's worth and how the tries relax), with what a civilization coming back adds.
 describe('respawnSite', (): void => {
+  it("never comes back on a square an add-on's `StartTileAllowed` rules rule out", async (): Promise<void> => {
+    const map = await world(),
+      ruleRegistry = new RuleRegistry();
+
+    // Everything west of x 40 is ruled out.
+    ruleRegistry.register(
+      new StartTileAllowed(
+        new Criterion((tile: Tile): boolean => tile.x() < 40),
+        new Effect((): boolean => false)
+      )
+    );
+
+    randomValues.forEach((random) => {
+      const chosen = site(map, {
+        randomNumberGenerator: () => random,
+        ruleRegistry,
+      })!;
+
+      expect(chosen.x() >= 40, `${chosen.x()},${chosen.y()}`).to.be.true;
+    });
+  });
+
   it('comes back at least 10 from any city, and away from the edges of the map', async (): Promise<void> => {
     const map = await world(),
       capital = map.get(40, 25);

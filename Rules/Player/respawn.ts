@@ -61,6 +61,7 @@ export const getRules = (game: RespawnGame): Defeated[] => [
             terrainFeatures: game.terrainFeatures,
             turn: game.turn.value() - 1,
             units: game.units.entries(),
+            ruleRegistry: game.rules,
           }),
         // It starts with no advances of its own: v474.05 clears them, then gives it only those below. civ1-science's
         //  random starting advances are for the start of the game, so they're held off while it's added.
