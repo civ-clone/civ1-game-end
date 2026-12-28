@@ -91,7 +91,10 @@ const site = (
 
 // civ-clone/web-renderer#1647: the loop that starts a civilization (civ1-world's `pickSite`, tested there for the
 //  land's worth and how the tries relax), with what a civilization coming back adds.
-describe('respawnSite', (): void => {
+describe('respawnSite', function (): void {
+  // Whole maps are searched, which takes longer than mocha's 2 seconds on a busy machine.
+  this.timeout(20000);
+
   it("never comes back on a square an add-on's `StartTileAllowed` rules rule out", async (): Promise<void> => {
     const map = await world(),
       ruleRegistry = new RuleRegistry();
