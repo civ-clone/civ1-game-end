@@ -45,12 +45,12 @@ export const getRules = (
   new End(
     'civ1-game-end:turn/end/conquest',
     new Criterion((): boolean =>
-      isConquest(playerRegistry, playerWorldRegistry)
+      isConquest(playerRegistry, playerWorldRegistry, ruleRegistry)
     ),
     new Effect((turn: Turn): void => {
       endGame(
         'conquest',
-        conqueror(playerRegistry),
+        conqueror(playerRegistry, ruleRegistry),
         gameResultRegistry,
         ruleRegistry,
         turn
