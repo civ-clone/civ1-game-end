@@ -203,6 +203,32 @@ describe('conquest', (): void => {
     expect(conquestBonusFor(rival, gameResult, playerWorlds)).to.equal(null);
   });
 
+  it("scores against the opponents the game's own rules count, not another's (civ-clone/web-renderer#2428)", (): void => {
+    const {
+      gameResult,
+      other,
+      players,
+      playerWorlds,
+      rival,
+      rules,
+      turn,
+      you,
+    } = setUp();
+
+    rules.register(
+      new CountsForConquest(
+        new Effect((player: Player): boolean => player !== other)
+      )
+    );
+    turn.set(50);
+    players.unregister(rival, other);
+    rules.process(End, turn);
+
+    expect(conquestBonusFor(you, gameResult, playerWorlds, rules)).to.equal(
+      400 + 2 * (550 - 49) + 100
+    );
+  });
+
   it('is neither won nor blocked by the barbarians, who are no opponent', (): void => {
     const {
       addBarbarians,
