@@ -12,7 +12,7 @@ const Effect_1 = require("@civ-clone/core-rule/Effect");
 const endGame_1 = require("@civ-clone/core-turn-based-game/lib/endGame");
 const isHuman_1 = require("@civ-clone/civ1-difficulty/isHuman");
 const getRules = (clientRegistry = ClientRegistry_1.instance, gameResultRegistry = GameResultRegistry_1.instance, ruleRegistry = RuleRegistry_1.instance, turn = Turn_1.instance, playerRegistry = PlayerRegistry_1.instance) => [
-    // The human's civilization destroyed ends the game for them, with no score (`GameEngine.cs` L111-120).
+    // A person's civilization destroyed ends the game, once no other person is left in it, with no score (`GameEngine.cs` L111-120).
     new Defeated_1.default('civ1-game-end:player/defeated/destroyed', new Criterion_1.default((player) => (0, isHuman_1.default)(player, clientRegistry)), 
     // With several people in the game, it goes on for the others: it ends when the last of them is destroyed.
     new Criterion_1.default((player) => !playerRegistry

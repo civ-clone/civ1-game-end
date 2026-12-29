@@ -32,7 +32,7 @@ export const getRules = (
   turn: Turn = turnInstance,
   playerRegistry: PlayerRegistry = playerRegistryInstance
 ): Defeated[] => [
-  // The human's civilization destroyed ends the game for them, with no score (`GameEngine.cs` L111-120).
+  // A person's civilization destroyed ends the game, once no other person is left in it, with no score (`GameEngine.cs` L111-120).
   new Defeated(
     'civ1-game-end:player/defeated/destroyed',
     new Criterion((player: Player): boolean => isHuman(player, clientRegistry)),
