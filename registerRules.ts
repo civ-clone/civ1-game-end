@@ -11,7 +11,13 @@ export const register = (game: Game): void =>
   game.rules.register(
     ...civilWar(game),
     ...gameOver(game.clients, game.engine),
-    ...playerDefeated(game.clients, game.gameResult, game.rules, game.turn),
+    ...playerDefeated(
+      game.clients,
+      game.gameResult,
+      game.rules,
+      game.turn,
+      game.players
+    ),
     ...playerRespawn(game),
     ...spaceshipLanded(game.gameResult, game.rules, game.turn),
     ...turnEnd(

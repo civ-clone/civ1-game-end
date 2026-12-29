@@ -81,7 +81,7 @@ const setUp = (level: typeof Difficulty = Chieftain, human = true) => {
   rules.register(
     new YearRule(new Effect((turn: number) => 2000 + turn)),
     ...gameOver(clients, engine),
-    ...playerDefeated(clients, gameResult, rules, turn),
+    ...playerDefeated(clients, gameResult, rules, turn, players),
     ...spaceshipLanded(gameResult, rules, turn),
     ...turnEnd(players, playerWorlds, gameResult, difficulty, rules, year),
     ...turnStart(difficulty, gameResult, year, engine)
@@ -92,6 +92,7 @@ const setUp = (level: typeof Difficulty = Chieftain, human = true) => {
 
   return {
     addBarbarians,
+    clients,
     gameResult,
     worlds,
     other,
@@ -257,6 +258,24 @@ describe('your civilization destroyed', (): void => {
     expect(over.length).to.equal(1);
     expect(over[0].reason()).to.equal('destroyed');
     expect(over[0].winner()).to.equal(null);
+  });
+
+  it('goes on for the other people in the game, and ends when the last of them is destroyed', (): void => {
+    const { clients, over, other, players, rival, rules, you } = setUp();
+
+    // A second person, in the seat that was a computer player's.
+    clients.unregister(...clients.getBy('player', rival));
+    clients.register(new Client(rival));
+
+    rules.process(Defeated, you, other);
+    players.unregister(you);
+
+    expect(over).to.deep.equal([]);
+
+    rules.process(Defeated, rival, other);
+
+    expect(over.length).to.equal(1);
+    expect(over[0].reason()).to.equal('destroyed');
   });
 });
 
