@@ -26,7 +26,7 @@ rather than waiting for someone to choose to keep playing. A host with a client 
 counts as someone playing.
 
 The turn loop waits for the players only at the end of a turn. An ending part-way through one (a spaceship landing, the
-human destroyed) lets the other players finish that turn first. After the last person is destroyed nobody can keep playing,
+last person destroyed) lets the other players finish that turn first. After the last person is destroyed nobody can keep playing,
 so the game waits for good.
 
 ## Civil war
